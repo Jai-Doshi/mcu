@@ -4853,3 +4853,268 @@ body.showcase-open {
     height: 16px;
   }
 }
+
+/* ==========================================================================
+   Vault: touch feel, locked-suit bottom sheet
+   ========================================================================== */
+
+/* touch screens: no lift that "sticks" after a tap, a quick press-in instead */
+@media (hover: none) {
+  .suit-card:hover,
+  .suit-card.unlocked:hover {
+    transform: none;
+  }
+
+  .suit-card.unlocked:hover .sc-art img {
+    transform: none;
+  }
+}
+
+.suit-card {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.suit-card:active {
+  transform: scale(0.96);
+  transition-duration: 0.12s;
+}
+
+/* modal closing animation (all sizes) */
+.suit-modal.closing {
+  animation: fadeout 0.26s var(--ease-out) both;
+}
+
+.suit-modal.closing .sm-panel {
+  animation: panelout 0.26s var(--ease-out) both;
+}
+
+@keyframes fadeout {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes panelout {
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
+.sm-handle,
+.sm-slide {
+  display: none;
+}
+
+/* ---------- phones: locked suit as a bottom sheet with slide-to-watch ---------- */
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+  .suit-modal {
+    align-items: end;
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .sm-panel {
+    width: 100%;
+    max-width: none;
+    max-height: 88svh;
+    grid-template-columns: 92px minmax(0, 1fr);
+    justify-items: stretch;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    text-align: left;
+    padding: 0.4rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+    border-bottom: 0;
+    transform: translateY(var(--dy, 0px));
+    animation: sheetup 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .sm-panel.dragging {
+    animation: none;
+    transition: none;
+  }
+
+  .suit-modal:not(.closing) .sm-panel:not(.dragging) {
+    transition: transform 0.25s var(--ease-out);
+  }
+
+  .suit-modal.closing .sm-panel {
+    animation: sheetdown 0.26s var(--ease-io) both;
+  }
+
+  @keyframes sheetup {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes sheetdown {
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  .sm-handle {
+    display: flex;
+    justify-content: center;
+    grid-column: 1 / -1;
+    padding: 0.5rem 0 0.6rem;
+    margin: 0 -1.1rem;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .sm-handle i {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .sm-close {
+    top: 0.9rem;
+    right: 0.9rem;
+    width: 36px;
+    height: 36px;
+    font-size: 1.2rem;
+  }
+
+  .sm-art {
+    width: 92px;
+    border-radius: 12px;
+    align-self: start;
+  }
+
+  .sc-lock.big {
+    width: 40px;
+    height: 40px;
+  }
+
+  .sc-lock.big svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .sm-info {
+    padding-right: 2rem;
+  }
+
+  .sm-info .eyebrow {
+    font-size: 0.62rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .sm-info h2 {
+    font-size: 1.7rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .sm-blurb {
+    font-size: 0.86rem;
+    margin: 0;
+  }
+
+  .sm-panel.locked .sm-film {
+    display: none;
+  }
+
+  .sm-slide {
+    display: block;
+    grid-column: 1 / -1;
+    margin-top: 0.8rem;
+  }
+}
+
+/* slide-to-watch control */
+.slide-watch {
+  position: relative;
+  height: 64px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid color-mix(in srgb, var(--hero) 45%, transparent);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sw-fill {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc(var(--x, 0px) + 56px);
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hero) 25%, transparent), color-mix(in srgb, var(--hero) 60%, transparent));
+  pointer-events: none;
+}
+
+.sw-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem 0 4.4rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  opacity: calc(1 - var(--p, 0) * 1.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  /* shimmer that hints at the slide direction */
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0%, #fff 50%, rgba(255, 255, 255, 0.45) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: swshine 2.4s linear infinite;
+}
+
+.slide-watch.done .sw-label {
+  opacity: 1;
+  padding-left: 1rem;
+}
+
+@keyframes swshine {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.sw-thumb {
+  position: relative;
+  z-index: 1;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: #0b0d1a;
+  background: var(--hero);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--hero) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: translateX(var(--x, 0px));
+  touch-action: none;
+  cursor: grab;
+}
+
+.slide-watch.idle .sw-thumb,
+.slide-watch.idle .sw-fill {
+  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.5, 1), width 0.35s cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+.slide-watch.dragging .sw-thumb {
+  cursor: grabbing;
+}
+
+.slide-watch.done .sw-thumb,
+.slide-watch.done .sw-fill {
+  transition: transform 0.22s var(--ease-out), width 0.22s var(--ease-out);
+}

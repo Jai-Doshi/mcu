@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import SuitShowcase from '../components/SuitShowcase.jsx';
 import { HEROES, RANKS, SUITS, filmOf, heroById, suitsFor } from '../data/suits.js';
@@ -60,22 +60,135 @@ function SuitCard({ suit, unlocked, isNew, onOpen }) {
   );
 }
 
+// "Slide to watch": drag the thumb to the end of the track to open the film page (phones).
+function SlideToWatch({ film, color }) {
+  const navigate = useNavigate();
+  const trackRef = useRef(null);
+  const drag = useRef(null);
+  const [x, setX] = useState(0);
+  const [max, setMax] = useState(1);
+  const [state, setState] = useState('idle'); // idle | dragging | done
+
+  const complete = () => {
+    setState('done');
+    setX(max);
+    setTimeout(() => navigate(`/movie/${film.id}`), 260);
+  };
+
+  const onDown = (e) => {
+    if (state === 'done') return;
+    const track = trackRef.current.getBoundingClientRect();
+    const m = track.width - 56 - 8; // thumb size + padding
+    setMax(m);
+    drag.current = { start: e.clientX - x, m, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setState('dragging');
+  };
+  const onMove = (e) => {
+    if (!drag.current) return;
+    const nx = Math.min(drag.current.m, Math.max(0, e.clientX - drag.current.start));
+    if (Math.abs(nx - x) > 2) drag.current.moved = true;
+    setX(nx);
+  };
+  const onUp = () => {
+    if (!drag.current) return;
+    const { m } = drag.current;
+    drag.current = null;
+    if (x >= m * 0.82) complete();
+    else {
+      setState('idle');
+      setX(0);
+    }
+  };
+
+  const p = Math.min(1, x / max);
+  return (
+    <div
+      className={`slide-watch ${state}`}
+      ref={trackRef}
+      style={{ '--hero': color, '--x': `${x}px`, '--p': p }}
+    >
+      <span className="sw-fill" aria-hidden="true" />
+      <span className="sw-label" aria-hidden="true">
+        {state === 'done' ? 'Opening…' : `Slide to watch ${film.title}`}
+      </span>
+      <button
+        type="button"
+        className="sw-thumb"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), complete())}
+        aria-label={`Slide or press Enter to open ${film.title}`}
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M6 5l6 7-6 7M12 5l6 7-6 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 function SuitModal({ suit, unlocked, onClose }) {
   const hero = heroById[suit.hero];
   const film = filmOf(suit);
+  const [closing, setClosing] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const sheetDrag = useRef(null);
+  const requestClose = () => {
+    if (closing) return;
+    setClosing(true);
+    setTimeout(onClose, 260);
+  };
   useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose();
+    const k = (e) => e.key === 'Escape' && requestClose();
     addEventListener('keydown', k);
     document.body.style.overflow = 'hidden';
     return () => {
       removeEventListener('keydown', k);
       document.body.style.overflow = '';
     };
-  }, [onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // swipe the sheet down (by its handle) to dismiss it on phones
+  const onHandleDown = (e) => {
+    sheetDrag.current = e.clientY;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onHandleMove = (e) => sheetDrag.current !== null && setDragY(Math.max(0, e.clientY - sheetDrag.current));
+  const onHandleUp = () => {
+    if (sheetDrag.current === null) return;
+    sheetDrag.current = null;
+    if (dragY > 90) requestClose();
+    setDragY(0);
+  };
+
   return (
-    <div className="suit-modal" role="dialog" aria-modal="true" aria-label={`${hero.name} ${suit.name}`} onClick={onClose}>
-      <div className={`sm-panel ${unlocked ? 'unlocked' : 'locked'}`} style={{ '--hero': hero.color }} onClick={(e) => e.stopPropagation()}>
-        <button className="sm-close" onClick={onClose} aria-label="Close">×</button>
+    <div
+      className={`suit-modal ${closing ? 'closing' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${hero.name} ${suit.name}`}
+      onClick={requestClose}
+    >
+      <div
+        className={`sm-panel ${unlocked ? 'unlocked' : 'locked'} ${dragY ? 'dragging' : ''}`}
+        style={{ '--hero': hero.color, '--dy': `${dragY}px` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="sm-handle"
+          aria-hidden="true"
+          onPointerDown={onHandleDown}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+        >
+          <i />
+        </div>
+        <button className="sm-close" onClick={requestClose} aria-label="Close">×</button>
         <div className="sm-art">
           <img src={suit.img} alt={unlocked ? `${suit.name} suit` : 'Locked suit silhouette'} />
           {!unlocked && <span className="sc-lock big"><LockIcon size={28} /></span>}
@@ -95,6 +208,11 @@ function SuitModal({ suit, unlocked, onClose }) {
             </Link>
           </div>
         </div>
+        {!unlocked && (
+          <div className="sm-slide">
+            <SlideToWatch film={film} color={hero.color} />
+          </div>
+        )}
       </div>
     </div>
   );
